@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>File Explorer</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2430; --line:#2a323d;
+    --txt:#e6edf3; --dim:#8b949e; --acc:#3b82f6; --acc2:#1d4ed8;
+    --danger:#ef4444; --ok:#22c55e;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;color:var(--txt);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    background:radial-gradient(1100px 620px at 15% -12%,#1a2636 0%,var(--bg) 58%) fixed;-webkit-font-smoothing:antialiased}
+  button,input,select,textarea{font:inherit}
+  .spacer{flex:1}.dim{color:var(--dim)}.err{color:var(--danger);font-size:13px;min-height:18px;margin-top:8px}
+  .btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:var(--panel2);color:var(--txt);
+    border:1px solid var(--line);padding:9px 14px;border-radius:9px;transition:.15s;white-space:nowrap}
+  .btn:hover{background:#243040;border-color:#3a4654}
+  .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+  .btn.primary:hover{background:var(--acc2);border-color:var(--acc2)}
+  .btn.danger{background:transparent;border-color:#5a2a2a;color:#ff8080}
+  .btn.danger:hover{background:#2a1616;border-color:var(--danger)}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:6px 10px;font-size:13px;border-radius:7px}
+  .btn.wide{width:100%;justify-content:center;padding:11px}
+  .badge{background:#1e3a5f;color:#7cb6ff;border:1px solid #2b4d75;font-size:11px;padding:1px 7px;border-radius:20px;margin-left:6px;font-weight:600}
+  .badge.pub{background:#3a1d5f;color:#c084fc;border-color:#5b2a8a}
+  input[type=text],input[type=password],input:not([type]),select,.search{background:#0f151d;border:1px solid var(--line);
+    color:var(--txt);padding:10px 12px;border-radius:9px;outline:none;width:100%}
+  input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+  textarea{background:#0f151d;border:1px solid var(--line);color:var(--txt);padding:10px 12px;border-radius:9px;
+    outline:none;width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;line-height:1.55;
+    resize:vertical;min-height:180px}
+  textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+  .field{display:block;margin-bottom:14px;font-size:13px;color:var(--dim)}
+  .field input,.field textarea{margin-top:6px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .chk{display:flex;gap:7px;align-items:center;font-size:13px;color:var(--dim);white-space:nowrap}
+  .auth-wrap{min-height:100%;display:grid;place-items:center;padding:24px}
+  .auth-card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;
+    box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+  .brand.big{font-size:21px;margin-bottom:6px}.logo{font-size:22px}.auth-card p{margin:0 0 20px}
+  .shell{max-width:1080px;margin:0 auto;padding:20px 18px 60px}
+  .topbar{display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+  .who{font-size:13px;color:var(--dim)}.who b{color:var(--txt)}
+  .tabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}
+  .tab{background:transparent;border:1px solid transparent;color:var(--dim);padding:9px 15px;border-radius:10px;cursor:pointer}
+  .tab:hover{color:var(--txt);background:var(--panel)}
+  .tab.active{background:var(--panel);border-color:var(--line);color:var(--txt);font-weight:600}
+  .count{background:#1e3a5f;color:#7cb6ff;font-size:11px;padding:1px 7px;border-radius:20px;margin-left:5px}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+  .toolbar .search{max-width:280px}.uploadBtn{position:relative;overflow:hidden}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .frow{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .frow:hover{border-color:#3a4654}
+  .ficon{font-size:20px;width:26px;text-align:center;flex:none}
+  .fmeta{min-width:0;flex:1}
+  .fname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fsub{font-size:12px;color:var(--dim);margin-top:3px}
+  .facts{display:flex;gap:6px;flex:none}
+  .empty{text-align:center;padding:48px 20px;color:var(--dim);border:1px dashed var(--line);border-radius:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px}
+  .card.narrow{max-width:420px}
+  .card h2{margin:0 0 8px;font-size:17px}
+  .card h3{margin:0 0 14px;font-size:15px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;color:var(--dim);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+  td{padding:10px;border-bottom:1px solid #1e252e;vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .ok{color:#4ade80}.fail{color:#f87171}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;z-index:100}
+  .modal{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 30px 70px rgba(0,0,0,.6)}
+  .modal h3{margin:0 0 6px;font-size:17px}.modal p{margin:0 0 18px;font-size:13px}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+  #toasts{position:fixed;bottom:22px;right:22px;display:flex;flex-direction:column;gap:10px;z-index:200}
+  .toast{background:#1b2431;border:1px solid var(--line);border-left:3px solid var(--ok);padding:12px 16px;border-radius:10px;
+    font-size:14px;max-width:340px;box-shadow:0 12px 30px rgba(0,0,0,.5);animation:slide .2s ease-out}
+  .toast.bad{border-left-color:var(--danger)}
+  @keyframes slide{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toasts"></div>
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+const root = document.getElementById("app");
+let currentUser = null;                 // { username, role, adminUnlocked }
+const ui = { view: "files", search: "", files: [], pending: [] };
+
+const MAX_BYTES = 4 * 1024 * 1024;
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmtSize(b){
+  if (b < 1024) return b + " B";
+  if (b < 1048576) return (b/1024).toFixed(1) + " KB";
+  if (b < 1073741824) return (b/1048576).toFixed(1) + " MB";
+  return (b/1073741824).toFixed(2) + " GB";
+}
+function fmtDate(ts){ return new Date(ts).toLocaleString([], { year:"numeric", month:"short", day:"numeric", hour:"2-digit", minute:"2-digit" }); }
+function iconFor(f){
+  if (f.kind === "doc") return "📝";
+  const t = (f.type||"").toLowerCase(), n = (f.name||"").toLowerCase();
+  if (t.startsWith("image/")) return "🖼️";
+  if (t.startsWith("video/")) return "🎬";
+  if (t.startsWith("audio/")) return "🎵";
+  if (n.endsWith(".pdf")) return "📕";
+  if (/\.(zip|rar|7z|tar|gz)$/.test(n)) return "🗜️";
+  if (/\.(js|ts|html|css|json|py|java|c|cpp|sh|md)$/.test(n)) return "📜";
+  if (/\.(doc|docx|txt|rtf)$/.test(n)) return "📄";
+  if (/\.(xls|xlsx|csv)$/.test(n)) return "📊";
+  return "📄";
+}
+function parseUA(ua){
+  if (!ua) return "—";
+  if (/Edg\//.test(ua)) return "Edge";
+  if (/Chrome\//.test(ua)) return "Chrome";
+  if (/Firefox\//.test(ua)) return "Firefox";
+  if (/Safari\//.test(ua)) return "Safari";
+  return ua.slice(0, 28);
+}
+function toast(msg, bad){
+  const el = document.createElement("div");
+  el.className = "toast" + (bad ? " bad" : "");
+  el.textContent = msg;
+  document.getElementById("toasts").appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .3s"; }, 2800);
+  setTimeout(() => el.remove(), 3200);
+}
+function fileToBase64(file){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => { const s = r.result; res(s.split(",")[1]); };
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+/* ============================================================
+   API CLIENT
+   ============================================================ */
+async function api(path, opts){
+  opts = opts || {};
+  const res = await fetch("/api" + path, {
+    method: opts.method || "GET",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  let data = {}; try { data = await res.json(); } catch{}
+  if (res.status === 401){
+    currentUser = null;
+    throw Object.assign(new Error("Session expired"), { status: 401 });
+  }
+  if (!res.ok) throw Object.assign(new Error(data.error || "Request failed"), { status: res.status });
+  return data;
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+(async function boot(){
+  try {
+    const s = await api("/session");
+    if (s.authenticated) currentUser = { username: s.username, role: s.role, adminUnlocked: s.adminUnlocked };
+  } catch{}
+  await render();
+})();
+
+async function render(){
+  if (!currentUser) return renderLogin();
+  try { return await renderApp(); }
+  catch (err){
+    if (err.status === 401) return renderLogin();
+    console.error(err);
+  }
+}
+
+/* ============================================================
+   LOGIN
+   ============================================================ */
+function renderLogin(){
+  root.innerHTML = `
+    <div class="auth-wrap">
+      <div class="auth-card">
+        <div class="brand big"><span class="logo">📁</span> File Explorer</div>
+        <p class="dim">Sign in to your account</p>
+        <form data-form="login">
+          <label class="field">Username
+            <input name="username" autocomplete="username" required autofocus>
+          </label>
+          <label class="field">Password
+            <input name="password" type="password" autocomplete="current-password" required>
+          </label>
+          <button class="btn primary wide" type="submit">Log in</button>
+          <div class="err" id="loginErr"></div>
+        </form>
+      </div>
+    </div>`;
+}
+
+/* ============================================================
+   APP
+   ============================================================ */
+async function renderApp(){
+  const user = currentUser;
+  const data = await api("/files");
+  ui.files = data.files || [];
+  let pendingData = { pending: [] };
+  try { pendingData = await api("/pending"); } catch {}
+  ui.pending = pendingData.pending || [];
+
+  const isAdmin = user.role === "admin";
+  const mine = ui.files.filter(f => f.owner === user.username).sort((a,b) => b.createdAt - a.createdAt);
+  const shared = ui.files.filter(f => f.owner !== user.username && (f.sharedWith||[]).includes(user.username))
+                         .sort((a,b) => b.createdAt - a.createdAt);
+  const publicF = ui.files.filter(f => f.isPublic).sort((a,b) => b.createdAt - a.createdAt);
+
+  root.innerHTML = `
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand"><span class="logo">📁</span> File Explorer</div>
+        <div class="spacer"></div>
+        <div class="who">Signed in as <b>${esc(user.username)}</b>${isAdmin ? '<span class="badge">admin</span>' : ""}</div>
+        <button class="btn ghost" data-act="logout">Log out</button>
+      </header>
+      <nav class="tabs">
+        <button class="tab ${ui.view==="files"?"active":""}" data-act="view" data-view="files">My files</button>
+        <button class="tab ${ui.view==="shared"?"active":""}" data-act="view" data-view="shared">
+          Shared with me <span class="count">${shared.length}</span>
+        </button>
+        <button class="tab ${ui.view==="public"?"active":""}" data-act="view" data-view="public">
+          🌐 Public <span class="count">${publicF.length}</span>
+        </button>
+        ${ui.pending.length ? `<button class="tab ${ui.view==="pending"?"active":""}" data-act="view" data-view="pending">
+          Pending <span class="count">${ui.pending.length}</span>
+        </button>` : ""}
+        ${isAdmin ? `<button class="tab ${ui.view==="admin"?"active":""}" data-act="view" data-view="admin">Admin panel</button>` : ""}
+      </nav>
+      <main id="main"></main>
+    </div>`;
+
+  const main = root.querySelector("#main");
+  if (ui.view === "shared")  main.innerHTML = sharedView(shared);
+  else if (ui.view === "public") main.innerHTML = publicView(publicF);
+  else if (ui.view === "pending") main.innerHTML = pendingView();
+  else if (ui.view === "admin" && isAdmin) await renderAdmin(main, user);
+  else main.innerHTML = filesView(mine);
+}
+
+/* ---------------- FILES ---------------- */
+function filesView(mine){
+  const q = ui.search.trim().toLowerCase();
+  const list = q ? mine.filter(f => f.name.toLowerCase().includes(q)) : mine;
+  return `
+    <div class="toolbar">
+      <label class="btn primary uploadBtn">
+        ⬆ Upload files
+        <input type="file" id="fileInput" multiple hidden>
+      </label>
+      <button class="btn" data-act="newDoc">📝 New document</button>
+      <input class="search" id="searchBox" placeholder="Search my files…" value="${esc(ui.search)}">
+      <div class="spacer"></div>
+      <div class="dim">${mine.length} file${mine.length === 1 ? "" : "s"} · max ${(MAX_BYTES/1024/1024)} MB each</div>
+    </div>
+    <div class="list">
+      ${list.length
+        ? list.map(f => fileRow(f, "mine")).join("")
+        : `<div class="empty">${q ? "No files match your search." : "No files yet — upload something, create a document, or drag &amp; drop files here."}</div>`}
+    </div>`;
+}
+function sharedView(shared){
+  return `
+    <div class="toolbar"><div class="dim">Files other people sent to you</div></div>
+    <div class="list">
+      ${shared.length ? shared.map(f => fileRow(f, "shared")).join("")
+        : `<div class="empty">Nothing shared with you yet.</div>`}
+    </div>`;
+}
+function publicView(publicF){
+  return `
+    <div class="toolbar">
+      <label class="btn primary uploadBtn">
+        🌐 Post files to public
+        <input type="file" id="publicFileInput" multiple hidden>
+      </label>
+      <div class="dim">Anyone with an account sees these — on any device.</div>
+      <div class="spacer"></div>
+      <div class="dim">${publicF.length} file${publicF.length === 1 ? "" : "s"}</div>
+    </div>
+    <div class="list">
+      ${publicF.length
+        ? publicF.map(f => publicRow(f)).join("")
+        : `<div class="empty">Nothing public yet — drop files here and everyone will see them.</div>`}
+    </div>`;
+}
+function pendingView(){
+  return `
+    <div class="toolbar"><div class="dim">Shares waiting for accounts to be created. Delivered automatically.</div></div>
+    <div class="list">
+      ${ui.pending.length ? ui.pending.map(x => {
+        const f = ui.files.find(y => y.id === x.fileId);
+        return `
+          <div class="frow">
+            <div class="ficon">⏳</div>
+            <div class="fmeta">
+              <div class="fname">${f ? esc(f.name) : "(deleted file)"}</div>
+              <div class="fsub">waiting for user <b>${esc(x.toUser)}</b> · queued ${fmtDate(x.createdAt)}</div>
+            </div>
+            <div class="facts"><button class="btn sm danger" data-act="cancelPending" data-id="${x.id}">Cancel</button></div>
+          </div>`;
+      }).join("") : `<div class="empty">No pending shares.</div>`}
+    </div>`;
+}
+function fileRow(f, ctx){
+  const isDoc = f.kind === "doc";
+  const pubBadge = f.isPublic ? ' <span class="badge pub">public</span>' : "";
+  let actions = "";
+  if (ctx === "mine"){
+    actions = `
+      ${isDoc ? `<button class="btn sm" data-act="edit" data-id="${f.id}">Edit</button>` : ""}
+      <button class="btn sm" data-act="share" data-id="${f.id}">Share</button>
+      <button class="btn sm" data-act="download" data-id="${f.id}">Download</button>
+      <button class="btn sm danger" data-act="delete" data-id="${f.id}">Delete</button>`;
+  } else {
+    actions = `
+      <button class="btn sm" data-act="download" data-id="${f.id}">Download</button>
+      <button class="btn sm ghost" data-act="unshare" data-id="${f.id}">Remove</button>`;
+  }
+  const sub = ctx === "shared"
+    ? `from <b>${esc(f.owner)}</b> · ${isDoc ? "Document · " : ""}${fmtSize(f.size)} · ${fmtDate(f.createdAt)}`
+    : `${isDoc ? "Document · " : ""}${fmtSize(f.size)} · ${fmtDate(f.createdAt)}${(f.sharedWith||[]).length ? ` · shared with ${f.sharedWith.length}` : ""}`;
+  return `
+    <div class="frow">
+      <div class="ficon">${iconFor(f)}</div>
+      <div class="fmeta">
+        <div class="fname" title="${esc(f.name)}">${esc(f.name)}${pubBadge}</div>
+        <div class="fsub">${sub}</div>
+      </div>
+      <div class="facts">${actions}</div>
+    </div>`;
+}
+function publicRow(f){
+  const canDelete = f.owner === currentUser.username || currentUser.role === "admin";
+  const isDoc = f.kind === "doc";
+  return `
+    <div class="frow">
+      <div class="ficon">${iconFor(f)}</div>
+      <div class="fmeta">
+        <div class="fname" title="${esc(f.name)}">${esc(f.name)}</div>
+        <div class="fsub">posted by <b>${esc(f.owner)}</b> · ${isDoc ? "Document · " : ""}${fmtSize(f.size)} · ${fmtDate(f.createdAt)}</div>
+      </div>
+      <div class="facts">
+        <button class="btn sm" data-act="download" data-id="${f.id}">Download</button>
+        ${canDelete ? `<button class="btn sm danger" data-act="delete" data-id="${f.id}">Delete</button>` : ""}
+      </div>
+    </div>`;
+}
+
+/* ============================================================
+   ADMIN
+   ============================================================ */
+async function renderAdmin(main, user){
+  if (!user.adminUnlocked){
+    main.innerHTML = `
+      <div class="card narrow">
+        <h2>🔒 Admin panel</h2>
+        <p class="dim" style="font-size:13px;margin-top:0">Enter the admin password to continue.</p>
+        <form data-form="adminUnlock">
+          <div class="row">
+            <input type="password" name="pw" placeholder="Admin password" required autocomplete="off" style="flex:1;min-width:180px">
+            <button class="btn primary" type="submit">Unlock</button>
+          </div>
+          <div class="err" id="adminErr"></div>
+        </form>
+      </div>`;
+    return;
+  }
+  let users = [], logs = [];
+  try {
+    const [u, l] = await Promise.all([api("/admin/users"), api("/admin/logs")]);
+    users = u.users; logs = l.logs;
+  } catch (err){
+    if (err.status === 403){
+      currentUser.adminUnlocked = false;
+      main.innerHTML = `<div class="card narrow"><h2>🔒 Admin</h2><p class="dim">Session expired — unlock again.</p><button class="btn primary" data-act="view" data-view="admin">Retry</button></div>`;
+      return;
+    }
+    main.innerHTML = `<div class="card narrow err">${esc(err.message)}</div>`;
+    return;
+  }
+  const userRows = users.sort((a,b) => a.createdAt - b.createdAt).map(u => `
+    <tr>
+      <td><b>${esc(u.username)}</b></td>
+      <td>${u.role === "admin" ? '<span class="badge">admin</span>' : '<span class="dim">user</span>'}</td>
+      <td class="dim">${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}</td>
+      <td class="dim">${ui.files.filter(f => f.owner === u.username).length}</td>
+      <td style="text-align:right">
+        ${u.username === user.username ? '<span class="dim">you</span>'
+          : `<button class="btn sm danger" data-act="delUser" data-user="${esc(u.username)}">Delete</button>`}
+      </td>
+    </tr>`).join("");
+  const logRows = logs.map(l => `
+    <tr>
+      <td class="dim" style="white-space:nowrap">${fmtDate(l.at)}</td>
+      <td><b>${esc(l.username)}</b></td>
+      <td class="mono">${esc(l.ip)}</td>
+      <td class="${l.ok ? "ok" : "fail"}">${l.ok ? "✓ success" : "✗ failed"}</td>
+      <td class="dim" title="${esc(l.userAgent)}">${esc(parseUA(l.userAgent))}</td>
+    </tr>`).join("");
+  const fileRows = ui.files.sort((a,b) => b.createdAt - a.createdAt).map(f => `
+    <tr>
+      <td>${iconFor(f)} ${esc(f.name)}${f.isPublic ? ' <span class="badge pub">public</span>' : ""}</td>
+      <td class="dim">${esc(f.owner)}</td>
+      <td class="dim">${fmtSize(f.size)}</td>
+      <td class="dim">${fmtDate(f.createdAt)}</td>
+      <td style="text-align:right">
+        <button class="btn sm" data-act="download" data-id="${f.id}">Download</button>
+        <button class="btn sm danger" data-act="delete" data-id="${f.id}">Delete</button>
+      </td>
+    </tr>`).join("");
+  main.innerHTML = `
+    <div class="card">
+      <h2>👥 Create an account</h2>
+      <p class="dim" style="font-size:13px;margin-top:0">Accounts are server-side. Pending shares for that username deliver automatically.</p>
+      <form data-form="createUser">
+        <div class="row">
+          <input name="username" placeholder="Username" required autocomplete="off" style="flex:1;min-width:150px">
+          <input name="password" type="password" placeholder="Password" required autocomplete="new-password" style="flex:1;min-width:150px">
+          <label class="chk"><input type="checkbox" name="isAdmin"> admin</label>
+          <button class="btn primary" type="submit">Create</button>
+        </div>
+        <div class="err" id="createErr"></div>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Login activity (${logs.length})</h3>
+      <p class="dim" style="font-size:13px;margin-top:-6px">IP from Netlify's edge — can't be spoofed by the browser.</p>
+      ${logs.length ? `<table>
+        <thead><tr><th>Time</th><th>Username</th><th>IP</th><th>Result</th><th>Browser</th></tr></thead>
+        <tbody>${logRows}</tbody>
+      </table>
+      <div style="text-align:right;margin-top:14px"><button class="btn sm danger" data-act="clearLogs">Clear logs</button></div>`
+        : `<div class="empty">No login attempts recorded yet.</div>`}
+    </div>
+    <div class="card">
+      <h3>Accounts (${users.length})</h3>
+      <table>
+        <thead><tr><th>Username</th><th>Role</th><th>Created</th><th>Files</th><th></th></tr></thead>
+        <tbody>${userRows}</tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>All files (${ui.files.length})</h3>
+      ${ui.files.length ? `<table>
+        <thead><tr><th>File</th><th>Owner</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>
+        <tbody>${fileRows}</tbody>
+      </table>` : `<div class="empty">No files yet.</div>`}
+    </div>`;
+}
+
+/* ============================================================
+   ACTIONS
+   ============================================================ */
+async function uploadFiles(fileList, isPublic){
+  if (!fileList || !fileList.length) return;
+  let ok = 0, failed = 0;
+  for (const f of fileList){
+    if (f.size > MAX_BYTES){ toast(`${f.name} is too large (max ${(MAX_BYTES/1024/1024)} MB)`, true); failed++; continue; }
+    try {
+      const data = await fileToBase64(f);
+      await api("/files", { method:"POST", body:{
+        name: f.name, type: f.type, data, isPublic: !!isPublic, kind:"file"
+      }});
+      ok++;
+    } catch (err){ toast(`${f.name}: ${err.message}`, true); failed++; }
+  }
+  if (ok) toast(`${isPublic ? "Posted" : "Uploaded"} ${ok} file${ok===1?"":"s"}`);
+  if (!failed) await render();
+}
+
+async function downloadFile(id){
+  try {
+    const res = await fetch("/api/files/" + encodeURIComponent(id), { credentials: "include" });
+    if (!res.ok) throw new Error("Download failed");
+    const cd = res.headers.get("Content-Disposition") || "";
+    const m = cd.match(/filename="([^"]+)"/);
+    const name = m ? m[1] : "download";
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (err){ toast(err.message, true); }
+}
+
+/* ---------------- DOC EDITOR ---------------- */
+async function openEditor(file){
+  document.getElementById("modal")?.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "modal-backdrop"; wrap.id = "modal";
+  wrap.innerHTML = `
+    <div class="modal" style="max-width:680px">
+      <h3>${file ? "Edit document" : "New document"}</h3>
+      <p class="dim">Plain text — name it, add a subject, write below.</p>
+      <label class="field">Document name
+        <input id="docName" placeholder="e.g. meeting-notes" maxlength="80" value="${file ? esc(file.name) : ""}">
+      </label>
+      <label class="field">Subject
+        <input id="docSubject" placeholder="Subject" value="${file ? esc(file.docSubject || "") : ""}">
+      </label>
+      <label class="field">Content
+        <textarea id="docBody" rows="12" placeholder="Write here…">${file ? esc(file.docBody || "") : ""}</textarea>
+      </label>
+      <div class="err" id="editorErr"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" data-act="closeModal">Cancel</button>
+        <button class="btn primary" data-act="saveDoc" data-id="${file ? file.id : ""}">Save document</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+  setTimeout(() => document.getElementById("docName")?.focus(), 40);
+}
+async function saveDoc(fileId){
+  const nameEl = document.getElementById("docName");
+  const subEl  = document.getElementById("docSubject");
+  const bodyEl = document.getElementById("docBody");
+  const errEl  = document.getElementById("editorErr");
+  const name = nameEl.value.trim();
+  const subject = subEl.value.trim();
+  const body = bodyEl.value;
+  errEl.textContent = "";
+  if (!name){ errEl.textContent = "Please give the document a name."; return; }
+  if (name.length > 80){ errEl.textContent = "Name too long (max 80 chars)."; return; }
+  try {
+    if (fileId){
+      const f = ui.files.find(x => x.id === fileId);
+      if (!f){ errEl.textContent = "Document not found."; return; }
+      // re-upload under a new id? No — overwrite: delete then create is hacky. Just upload new + delete old.
+      await api("/files", { method:"POST", body:{
+        name, type:"text/plain", kind:"doc", docSubject:subject, docBody:body, isPublic:!!f.isPublic
+      }});
+      await api("/files/" + encodeURIComponent(fileId), { method:"DELETE" });
+      toast("Document updated");
+    } else {
+      await api("/files", { method:"POST", body:{
+        name, type:"text/plain", kind:"doc", docSubject:subject, docBody:body
+      }});
+      toast("Document saved");
+    }
+    document.getElementById("modal")?.remove();
+    await render();
+  } catch (err){ errEl.textContent = err.message; }
+}
+
+/* ---------------- SHARE ---------------- */
+async function openShareModal(file){
+  document.getElementById("modal")?.remove();
+  let usernames = [];
+  try { usernames = (await api("/users")).usernames.filter(u => u !== currentUser.username); } catch {}
+  const wrap = document.createElement("div");
+  wrap.className = "modal-backdrop"; wrap.id = "modal";
+  wrap.innerHTML = `
+    <div class="modal">
+      <h3>Share “${esc(file.name)}”</h3>
+      <p class="dim">Enter a username. If it doesn't exist yet, the file is queued and delivered the moment that account is created.</p>
+      <label class="field">Username
+        <input id="shareTarget" list="userSuggestions" placeholder="username" autocomplete="off" spellcheck="false">
+      </label>
+      <datalist id="userSuggestions">
+        ${usernames.map(u => `<option value="${esc(u)}"></option>`).join("")}
+      </datalist>
+      <div class="err" id="shareErr"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" data-act="closeModal">Cancel</button>
+        <button class="btn primary" data-act="doShare" data-id="${file.id}">Send file</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+  setTimeout(() => document.getElementById("shareTarget")?.focus(), 40);
+}
+async function doShare(fileId){
+  const input = document.getElementById("shareTarget");
+  const errEl = document.getElementById("shareErr");
+  const target = input.value.trim();
+  errEl.textContent = "";
+  if (!target){ errEl.textContent = "Please enter a username."; return; }
+  try {
+    const r = await api("/files/" + encodeURIComponent(fileId) + "/share", { method:"POST", body:{ username: target } });
+    document.getElementById("modal")?.remove();
+    toast(r.delivered ? `Sent to ${target}` : `Queued — delivers when "${target}" is created`);
+    await render();
+  } catch (err){ errEl.textContent = err.message; }
+}
+
+/* ============================================================
+   EVENT DELEGATION
+   ============================================================ */
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act;
+
+  if (act === "logout"){
+    try { await api("/logout", { method:"POST" }); } catch{}
+    currentUser = null; ui.view = "files"; ui.search = "";
+    return render();
+  }
+  if (act === "view"){ ui.view = el.dataset.view; return render(); }
+  if (act === "newDoc"){ return openEditor(null); }
+  if (act === "edit"){
+    const f = ui.files.find(x => x.id === el.dataset.id);
+    if (f) return openEditor(f);
+    return;
+  }
+  if (act === "saveDoc"){ return saveDoc(el.dataset.id || ""); }
+  if (act === "download"){ return downloadFile(el.dataset.id); }
+  if (act === "delete"){
+    const f = ui.files.find(x => x.id === el.dataset.id);
+    if (!f) return;
+    if (!confirm(`Delete “${f.name}” permanently?`)) return;
+    try { await api("/files/" + encodeURIComponent(f.id), { method:"DELETE" }); toast("File deleted"); await render(); }
+    catch (err){ toast(err.message, true); }
+    return;
+  }
+  if (act === "share"){
+    const f = ui.files.find(x => x.id === el.dataset.id);
+    if (f) return openShareModal(f);
+    return;
+  }
+  if (act === "doShare"){ return doShare(el.dataset.id); }
+  if (act === "closeModal"){ document.getElementById("modal")?.remove(); return; }
+  if (act === "cancelPending"){
+    try { await api("/pending/" + encodeURIComponent(el.dataset.id), { method:"DELETE" }); toast("Cancelled"); await render(); }
+    catch (err){ toast(err.message, true); }
+    return;
+  }
+  if (act === "unshare"){
+    try { await api("/files/" + encodeURIComponent(el.dataset.id) + "/unshare", { method:"POST" }); toast("Removed"); await render(); }
+    catch (err){ toast(err.message, true); }
+    return;
+  }
+  if (act === "delUser"){
+    const u = el.dataset.user;
+    if (!confirm(`Delete account “${u}” and all their files?`)) return;
+    try { await api("/admin/users/" + encodeURIComponent(u), { method:"DELETE" }); toast(`Account “${u}” deleted`); await render(); }
+    catch (err){ toast(err.message, true); }
+    return;
+  }
+  if (act === "clearLogs"){
+    if (!confirm("Clear all login logs?")) return;
+    try { await api("/admin/logs", { method:"DELETE" }); toast("Logs cleared"); await render(); }
+    catch (err){ toast(err.message, true); }
+    return;
+  }
+});
+
+document.addEventListener("submit", async (e) => {
+  const form = e.target;
+  const kind = form.dataset.form;
+  if (!kind) return;
+  e.preventDefault();
+
+  if (kind === "login"){
+    const u = form.username.value.trim();
+    const p = form.password.value;
+    const errEl = document.getElementById("loginErr");
+    errEl.textContent = "";
+    try {
+      const r = await api("/login", { method:"POST", body:{ username:u, password:p } });
+      currentUser = { username: r.username, role: r.role, adminUnlocked: !!r.adminUnlocked };
+      ui.view = "files"; ui.search = "";
+      toast(`Welcome, ${r.username}`);
+      await render();
+    } catch (err){ errEl.textContent = err.message; }
+    return;
+  }
+  if (kind === "adminUnlock"){
+    const pw = form.pw.value;
+    try {
+      await api("/admin/unlock", { method:"POST", body:{ password: pw } });
+      currentUser.adminUnlocked = true;
+      await render();
+    } catch (err){ document.getElementById("adminErr").textContent = err.message; }
+    return;
+  }
+  if (kind === "createUser"){
+    const errEl = document.getElementById("createErr");
+    errEl.textContent = "";
+    const username = form.username.value.trim();
+    const password = form.password.value;
+    const isAdmin = form.isAdmin.checked;
+    try {
+      const r = await api("/admin/users", { method:"POST", body:{ username, password, isAdmin } });
+      toast(`Account “${username}” created` + (r.delivered ? ` — delivered ${r.delivered} pending share${r.delivered===1?"":"s"}` : ""));
+      await render();
+    } catch (err){ errEl.textContent = err.message; }
+    return;
+  }
+});
+
+/* ---- uploads ---- */
+document.addEventListener("change", async (e) => {
+  if (e.target.id === "fileInput") await uploadFiles(e.target.files, false);
+  if (e.target.id === "publicFileInput") await uploadFiles(e.target.files, true);
+});
+
+/* ---- search ---- */
+document.addEventListener("input", (e) => {
+  if (e.target.id === "searchBox"){
+    ui.search = e.target.value;
+    const main = document.getElementById("main");
+    if (!main || ui.view !== "files") return;
+    const my = ui.files.filter(f => f.owner === currentUser.username).sort((a,b) => b.createdAt - a.createdAt);
+    const q = ui.search.trim().toLowerCase();
+    const list = q ? my.filter(f => f.name.toLowerCase().includes(q)) : my;
+    const wrap = main.querySelector(".list");
+    if (wrap) wrap.innerHTML = list.length
+      ? list.map(f => fileRow(f, "mine")).join("")
+      : `<div class="empty">${q ? "No files match." : "No files yet."}</div>`;
+  }
+});
+
+/* ---- drag & drop ---- */
+function canDrop(){ return currentUser && (ui.view === "files" || ui.view === "public") && !document.getElementById("modal"); }
+document.addEventListener("dragover", (e) => { if (canDrop()) e.preventDefault(); });
+document.addEventListener("drop", async (e) => {
+  if (!canDrop()) return;
+  e.preventDefault();
+  const files = [...(e.dataTransfer?.files || [])];
+  if (files.length) await uploadFiles(files, ui.view === "public");
+});
+</script>
+</body>
+</html>
