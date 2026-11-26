@@ -1,19 +1,14 @@
 const crypto = require('crypto');
-const { getStore, connectLambda } = require('@netlify/blobs');
+const { getStore } = require('@netlify/blobs');
 
 const ADMIN_USER       = process.env.ADMIN_USER;
 const ADMIN_PASS       = process.env.ADMIN_PASS;
 const ADMIN_PANEL_PASS = process.env.ADMIN_PANEL_PASS;
 
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
-const MAX_BYTES   = 4 * 1024 * 1024;
+const MAX_BYTES   = 50 * 1024 * 1024; // Increased to 50MB!
 
-// All routes go through here
 exports.handler = async (event) => {
-  // THIS IS THE MAGIC LINE THAT FIXES THE ERROR
-  connectLambda(event); 
-
-  // CHANGED: Removed 'consistency: 'strong'' to fix the uncachedEdgeURL error
   const S = (name) => getStore({ name: name });
   
   function hashPw(pw, salt) {
@@ -265,6 +260,53 @@ exports.handler = async (event) => {
     }
     return jres({ files: out });
   }
+  
+  // NEW: Handle chunks for large uploads
+  async function handleUploadChunk(event) {
+    const s = await requireAuth(event);
+    let b; try { b = JSON.parse(event.body||'{}'); } catch { return jres({ error:'Bad request' }, 400); }
+    const { uploadId, chunkIndex, totalChunks, name, type, isPublic, data } = b;
+
+    if (!data) return jres({ error:'Missing data' }, 400);
+
+    const chunks = S('chunks');
+    const chunkBuffer = Buffer.from(data, 'base64');
+    await chunks.set(`${uploadId}-${chunkIndex}`, chunkBuffer.buffer);
+
+    if (chunkIndex === totalChunks - 1) {
+      const buffers = [];
+      let totalSize = 0;
+      for (let i = 0; i < totalChunks; i++) {
+        const buf = await chunks.get(`${uploadId}-${i}`, { type: 'arrayBuffer' });
+        if (!buf) return jres({ error: `Missing chunk ${i}` }, 400);
+        const b2 = Buffer.from(buf);
+        buffers.push(b2);
+        totalSize += b2.length;
+      }
+      
+      if (totalSize > MAX_BYTES) {
+          for (let i = 0; i < totalChunks; i++) await chunks.delete(`${uploadId}-${i}`);
+          return jres({ error: `File too large (max ${(MAX_BYTES/1024/1024).toFixed(1)} MB)` }, 413);
+      }
+
+      const finalContent = Buffer.concat(buffers);
+      const id = crypto.randomUUID();
+
+      const meta = {
+        id, name, type, kind: 'file', isPublic: !!isPublic,
+        size: finalContent.length,
+        owner: s.username, createdAt: Date.now(), sharedWith: []
+      };
+
+      await S('file-meta').setJSON(id, meta);
+      await S('file-content').set(id, finalContent.buffer);
+
+      for (let i = 0; i < totalChunks; i++) await chunks.delete(`${uploadId}-${i}`);
+      return jres({ ok:true, file: meta });
+    }
+    return jres({ ok:true, chunk: chunkIndex });
+  }
+
   async function handleUploadFile(event) {
     const s = await requireAuth(event);
     let b; try { b = JSON.parse(event.body||'{}'); } catch { return jres({ error:'Bad request' }, 400); }
@@ -413,6 +455,8 @@ exports.handler = async (event) => {
     if (path === '/users/exists' && m === 'POST') return await handleUserExists(event);
     if (path === '/files' && m === 'GET')         return await handleListFiles(event);
     if (path === '/files' && m === 'POST')        return await handleUploadFile(event);
+    if (path === '/upload/chunk' && m === 'POST') return await handleUploadChunk(event); // <-- NEW ROUTE
+    
     if (parts[0]==='files' && parts[1] && parts[2]==='share' && m==='POST')
       return await handleShareFile(event, decodeURIComponent(parts[1]));
     if (parts[0]==='files' && parts[1] && parts[2]==='unshare' && m==='POST')
