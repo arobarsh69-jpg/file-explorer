@@ -6,10 +6,15 @@ const ADMIN_PASS       = process.env.ADMIN_PASS;
 const ADMIN_PANEL_PASS = process.env.ADMIN_PANEL_PASS;
 
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
-const MAX_BYTES   = 50 * 1024 * 1024; // Increased to 50MB!
+const MAX_BYTES   = 50 * 1024 * 1024; // 50 MB limit
 
 exports.handler = async (event) => {
-  const S = (name) => getStore({ name: name });
+  // Explicitly connect using the Netlify variables we set
+  const S = (name) => getStore({ 
+    name: name,
+    siteID: process.env.BLOBS_SITE_ID,
+    token: process.env.BLOBS_TOKEN
+  });
   
   function hashPw(pw, salt) {
     const s = salt || crypto.randomBytes(16).toString('hex');
@@ -261,7 +266,6 @@ exports.handler = async (event) => {
     return jres({ files: out });
   }
   
-  // NEW: Handle chunks for large uploads
   async function handleUploadChunk(event) {
     const s = await requireAuth(event);
     let b; try { b = JSON.parse(event.body||'{}'); } catch { return jres({ error:'Bad request' }, 400); }
@@ -455,7 +459,7 @@ exports.handler = async (event) => {
     if (path === '/users/exists' && m === 'POST') return await handleUserExists(event);
     if (path === '/files' && m === 'GET')         return await handleListFiles(event);
     if (path === '/files' && m === 'POST')        return await handleUploadFile(event);
-    if (path === '/upload/chunk' && m === 'POST') return await handleUploadChunk(event); // <-- NEW ROUTE
+    if (path === '/upload/chunk' && m === 'POST') return await handleUploadChunk(event);
     
     if (parts[0]==='files' && parts[1] && parts[2]==='share' && m==='POST')
       return await handleShareFile(event, decodeURIComponent(parts[1]));
