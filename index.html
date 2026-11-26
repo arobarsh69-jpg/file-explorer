@@ -93,10 +93,10 @@
    STATE
    ============================================================ */
 const root = document.getElementById("app");
-let currentUser = null;                 // { username, role, adminUnlocked }
+let currentUser = null;
 const ui = { view: "files", search: "", files: [], pending: [] };
 
-const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_BYTES = 50 * 1024 * 1024; // 50 MB limit
 
 /* ============================================================
    HELPERS
@@ -476,16 +476,40 @@ async function renderAdmin(main, user){
 async function uploadFiles(fileList, isPublic){
   if (!fileList || !fileList.length) return;
   let ok = 0, failed = 0;
+
   for (const f of fileList){
-    if (f.size > MAX_BYTES){ toast(`${f.name} is too large (max ${(MAX_BYTES/1024/1024)} MB)`, true); failed++; continue; }
+    if (f.size > MAX_BYTES){ toast(`${f.name} is too large (max 50 MB)`, true); failed++; continue; }
+    
     try {
-      const data = await fileToBase64(f);
-      await api("/files", { method:"POST", body:{
-        name: f.name, type: f.type, data, isPublic: !!isPublic, kind:"file"
-      }});
+      // If file is smaller than 3MB, upload normally
+      if (f.size <= 3 * 1024 * 1024) {
+        const data = await fileToBase64(f);
+        await api("/files", { method:"POST", body:{
+          name: f.name, type: f.type, data, isPublic: !!isPublic, kind:"file"
+        }});
+      } else {
+        // If file is larger, use Chunked Upload
+        toast(`Uploading ${f.name} (large file)...`);
+        const uploadId = crypto.randomUUID();
+        const chunkSize = 3 * 1024 * 1024; // 3MB chunks
+        const totalChunks = Math.ceil(f.size / chunkSize);
+
+        for (let i = 0; i < totalChunks; i++) {
+          const start = i * chunkSize;
+          const end = Math.min(start + chunkSize, f.size);
+          const chunk = f.slice(start, end);
+          const data = await fileToBase64(chunk);
+          
+          await api("/upload/chunk", { method:"POST", body:{
+            uploadId, chunkIndex: i, totalChunks,
+            name: f.name, type: f.type, isPublic: !!isPublic, data
+          }});
+        }
+      }
       ok++;
     } catch (err){ toast(`${f.name}: ${err.message}`, true); failed++; }
   }
+  
   if (ok) toast(`${isPublic ? "Posted" : "Uploaded"} ${ok} file${ok===1?"":"s"}`);
   if (!failed) await render();
 }
@@ -549,7 +573,6 @@ async function saveDoc(fileId){
     if (fileId){
       const f = ui.files.find(x => x.id === fileId);
       if (!f){ errEl.textContent = "Document not found."; return; }
-      // re-upload under a new id? No — overwrite: delete then create is hacky. Just upload new + delete old.
       await api("/files", { method:"POST", body:{
         name, type:"text/plain", kind:"doc", docSubject:subject, docBody:body, isPublic:!!f.isPublic
       }});
