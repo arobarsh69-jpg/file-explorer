@@ -13,7 +13,8 @@ exports.handler = async (event) => {
   // THIS IS THE MAGIC LINE THAT FIXES THE ERROR
   connectLambda(event); 
 
-  const S = (name) => getStore({ name, consistency: 'strong' });
+  // CHANGED: Removed 'consistency: 'strong'' to fix the uncachedEdgeURL error
+  const S = (name) => getStore({ name: name });
   
   function hashPw(pw, salt) {
     const s = salt || crypto.randomBytes(16).toString('hex');
