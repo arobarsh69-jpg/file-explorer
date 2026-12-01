@@ -34,11 +34,27 @@ exports.handler = async (event) => {
       o[p.slice(0,i).trim()] = decodeURIComponent(p.slice(i+1).trim()); });
     return o;
   }
+  
+  // FIXED: Using multiValueHeaders to ensure Netlify saves the session cookie
   function jres(data, status, extra) {
-    return { statusCode: status || 200,
-      headers: { 'Content-Type':'application/json', 'Cache-Control':'no-store', ...(extra||{}) },
-      body: JSON.stringify(data) };
+    const res = { 
+      statusCode: status || 200,
+      headers: { 'Content-Type':'application/json', 'Cache-Control':'no-store' },
+      body: JSON.stringify(data) 
+    };
+    if (extra) {
+      for (const key in extra) {
+        if (key.toLowerCase() === 'set-cookie') {
+          res.multiValueHeaders = res.multiValueHeaders || {};
+          res.multiValueHeaders['Set-Cookie'] = [extra[key]];
+        } else {
+          res.headers[key] = extra[key];
+        }
+      }
+    }
+    return res;
   }
+
   function cset(token, maxAge, event) {
     const parts = ['session=' + token, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
     if (maxAge !== undefined) parts.push('Max-Age=' + maxAge);
